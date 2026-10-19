@@ -131,8 +131,8 @@ func parseAtrLen(atrLen string) (int, error) {
 		return 0, req.NewBadRequestError("parameter 'atrLen' must be a number: "+ atrLen)
 	}
 
-	if val < 5 || val > 50 {
-		return 0, req.NewBadRequestError("parameter 'atrLen' must be between 5 and 50")
+	if val < 2 || val > 100 {
+		return 0, req.NewBadRequestError("parameter 'atrLen' must be between 2 and 100")
 	}
 
 	return val, nil
