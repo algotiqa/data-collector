@@ -7,10 +7,12 @@
 //=== By using this file, you agree to the terms and conditions of that license.
 //=============================================================================
 
-
 package db
 
 import (
+	"strconv"
+	"time"
+
 	"github.com/algotiqa/core/req"
 	"gorm.io/gorm"
 )
@@ -20,6 +22,24 @@ import (
 func GetDataProducts(tx *gorm.DB, filter map[string]any, offset int, limit int) (*[]DataProduct, error) {
 	var list []DataProduct
 	res := tx.Where(filter).Offset(offset).Limit(limit).Find(&list)
+
+	if res.Error != nil {
+		return nil, req.NewServerErrorByError(res.Error)
+	}
+
+	return &list, nil
+}
+
+//=============================================================================
+
+func GetDataProductsToUpdate(tx *gorm.DB, limit int) (*[]DataProduct, error) {
+	var list []DataProduct
+
+	sStatus:= strconv.Itoa(int(DPStatusFetchingData))
+	filter := "supports_multiple_data = 0 AND connected = 1 AND status = "+ sStatus +
+			  " AND last_sync < NOW() - INTERVAL 30 DAY"
+
+	res := tx.Where(filter).Limit(limit).Find(&list).Order("last_sync")
 
 	if res.Error != nil {
 		return nil, req.NewServerErrorByError(res.Error)
@@ -76,8 +96,21 @@ func SetConnectionStatus(tx *gorm.DB, user, code string, flag bool) error {
 //=============================================================================
 
 func UpdateDataProductFields(tx *gorm.DB, id uint, status DPStatus) error {
-	fields := map[string]interface{}{
+	fields := map[string]any{
 		"status": status,
+	}
+
+	return tx.Model(&DataProduct{}).
+		Where("id = ?", id).
+		Updates(fields).
+		Error
+}
+
+//=============================================================================
+
+func UpdateDataProductLastSync(tx *gorm.DB, id uint, time time.Time) error {
+	fields := map[string]any{
+		"last_sync": time,
 	}
 
 	return tx.Model(&DataProduct{}).

@@ -90,6 +90,7 @@ func addDataProduct(dpm *DataProductMessage) bool {
 		dp.TradingSessionId     = dpm.TradingSession.Id
 		dp.TradingSessionConfig = dpm.TradingSession.Session
 		dp.Status               = db.DPStatusReady
+		dp.LastSync             = time.Now()
 
 		if !dp.SupportsMultipleData {
 			dp.Status = db.DPStatusFetchingInventory

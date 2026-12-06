@@ -7,7 +7,6 @@
 //=== By using this file, you agree to the terms and conditions of that license.
 //=============================================================================
 
-
 package invloader
 
 import (
@@ -39,7 +38,7 @@ var ticker *time.Ticker
 
 //=============================================================================
 
-func Init(cfg *app.Config) *time.Ticker {
+func InitMain(cfg *app.Config) *time.Ticker {
 	ticker = time.NewTicker(10 * time.Second)
 
 	go func() {
@@ -124,7 +123,7 @@ func processDataProduct(dp *db.DataProduct) {
 		list := convertInstruments(dp.Id, instruments)
 
 		err = dbms.RunInTransaction(func(tx *gorm.DB) error {
-			jobs, err = addDataInstruments(tx, dp, list)
+			jobs, err = addDataInstruments(tx, dp, list, nil)
 			if err != nil {
 				return errors.New("Cannot add new data instruments : " + err.Error())
 			}
@@ -180,38 +179,63 @@ func convertInstruments(dpId uint, instruments []platform.Instrument) []*db.Data
 
 //=============================================================================
 
-func addDataInstruments(tx *gorm.DB, dp *db.DataProduct, instruments []*db.DataInstrument) ([]*jobmanager.ScheduledJob, error) {
+func addDataInstruments(tx *gorm.DB, dp *db.DataProduct, instruments []*db.DataInstrument,
+						dbInstrMap map[string]bool) ([]*jobmanager.ScheduledJob, error) {
 	var jobs []*jobmanager.ScheduledJob
 
 	for _, di := range instruments {
-		var isNew bool
-		var block *db.DataBlock
-		var err error
+		toAdd := true
 
-		if shouldLoad(di, dp.Months) {
-			block, isNew, err = getOrCreateDataBlock(tx, dp, di)
-			if err != nil {
-				return nil, err
-			}
+		if dbInstrMap != nil {
+			_, ok := dbInstrMap[di.Symbol]
+			toAdd = !ok
 		}
 
-		err = db.AddDataInstrument(tx, di)
-		if err != nil {
-			return nil, err
-		}
-
-		if isNew {
-			var sj *jobmanager.ScheduledJob
-			sj, err = addDownloadJob(tx, block, di, dp)
+		if toAdd {
+			sj,err := addDataInstrument(tx, dp, di)
 			if err != nil {
 				return nil, err
 			}
 
-			jobs = append(jobs, sj)
+			if sj != nil {
+				jobs = append(jobs, sj)
+			}
 		}
 	}
 
 	return jobs, nil
+}
+
+//=============================================================================
+
+func addDataInstrument(tx *gorm.DB, dp *db.DataProduct, di *db.DataInstrument) (*jobmanager.ScheduledJob, error) {
+	var isNew bool
+	var block *db.DataBlock
+	var err   error
+
+	if shouldLoad(di, dp.Months) {
+		block, isNew, err = getOrCreateDataBlock(tx, dp, di)
+		if err != nil {
+			return nil, err
+		}
+	}
+
+	err = db.AddDataInstrument(tx, di)
+	if err != nil {
+		return nil, err
+	}
+
+	if isNew {
+		var sj *jobmanager.ScheduledJob
+		sj, err = addDownloadJob(tx, block, di, dp)
+		if err != nil {
+			return nil, err
+		}
+
+		return sj, nil
+	}
+
+	return nil, nil
 }
 
 //=============================================================================

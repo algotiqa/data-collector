@@ -7,7 +7,6 @@
 //=== By using this file, you agree to the terms and conditions of that license.
 //=============================================================================
 
-
 package db
 
 import (
@@ -68,6 +67,7 @@ type DataProduct struct {
 	RolloverTrigger      DPRollTrigger `json:"rollTrigger"`
 	TradingSessionId     uint          `json:"tradingSessionId"`
 	TradingSessionConfig string        `json:"tradingSessionConfig"`
+	LastSync             time.Time     `json:"lastSync"`
 }
 
 //=============================================================================
